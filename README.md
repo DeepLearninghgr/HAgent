@@ -1,8 +1,7 @@
 # HAgent
 
-基于 **LangGraph** 的本地 CLI 个人学习助手。它不是“问一句答一句”的聊天脚本，而是先对输入做结构化理解，再根据任务复杂度走 **ReAct** 或 **Plan-Execute** 两条执行路径；工具调用需要人工确认，长期记忆按“用户 / 项目”隔离持久化。
+基于 **LangGraph** 的本地 CLI 个人学习助手。先对输入做结构化理解，再根据任务复杂度走 **ReAct** 或 **Plan-Execute** 两条执行路径；工具调用需要人工确认，长期记忆按“用户 / 项目”隔离持久化。
 
-> 本文描述的是**当前代码实现**。`app/架构说明书.md` 记录的是早期设计目标，其中部分能力（独立 RAG agent、索引检索、记忆重要性排序等）尚未落地，差异见文末“已知限制”。
 
 ---
 
@@ -26,9 +25,8 @@
 
 ### 环境要求
 
-- **Python 3.12+**：`app/handlers/session.py` 使用了 3.12 才支持的 f-string 嵌套写法，类型注解使用 `str | None`。
-- **Windows / PowerShell**：`run_terminal` 工具固定调用 `PowerShell -NoProfile -Command`。
-- 仓库当前没有 `requirements.txt` / `pyproject.toml`，依赖需手动安装。
+- **Python 3.12+**
+- **Windows / PowerShell**
 
 ### 1. 安装依赖
 
@@ -116,8 +114,7 @@ e:/HAgent/
     ├── tools/                  # 内置工具与注册表
     ├── data/                   # SQLite 数据库（*.db 被 gitignore）
     ├── config.py
-    ├── utils.py
-    └── 架构说明书.md
+    └── utils.py
 ```
 
 ---
@@ -238,14 +235,3 @@ TOOLS = {t.name: t for t in tools}
 - **加记忆类别**：扩展 `build_namespaces()` 与 `save_memories()` 的 namespace 映射，并同步修改 `EXTRACT_PROMPT` 中的类别说明。
 
 ---
-
-## 已知限制
-
-当前实现与 `app/架构说明书.md` 的目标设计仍有差距，运行前请留意：
-
-- `main.py` 轮后记忆整理分支使用了未导入的 `token_limit`，走到该分支会触发 `NameError`。
-- `CheckAgent` 用 `PlanResult` 做结构化输出，却读取 `all_done` / `result`；同时调用了不存在的 `ws.complete_steps()`（实际方法为 `complete_step()`）。
-- `load_registry()` / `save_registry()` 默认读写 `E:/HAgent/registry.json`，而仓库内登记文件位于 `app/registry.json`。
-- 导入风格混用 `app.*` 与裸包名，必须按“快速开始”设置 `PYTHONPATH`；建议后续统一为同一风格。
-- 短期压缩模块尚未接入调用链；长期记忆写入暂不保存 `importance` 字段，也没有数据库事务，应用阶段失败可能留下部分写入。
-- 目前没有独立 RAG agent、索引检索或笔记分类工具；`scan_files` 只做 mtime 变更检测。
