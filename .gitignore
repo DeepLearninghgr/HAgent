@@ -4,3 +4,4 @@ __pycache__/
 *.py[cod]
 .idea/
 *.db
+app/架构说明书.md
