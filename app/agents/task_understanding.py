@@ -8,11 +8,15 @@
 desc:
     任务理解节点：识别意图、抽取目标、评估复杂度和不确定性
 """
+import time
+
 from langchain_core.messages import SystemMessage
 
 from app.agents.base import BaseAgent, TaskUnderstanding
 from core.state import AgentState
 from infra.llm import build_llm
+from infra.telemetry import child_span, span_error, record_llm_call
+from memory.compaction import build_view
 from memory.working_state import WorkingState
 
 
@@ -54,10 +58,25 @@ done：只有用户明确表示“结束了、不用继续、换一件事”时�
         # ==================================agent记忆模块=====================================================
         memory_block = f"\n\n【长期记忆】\n{state.get('long_memory', '')}" if state.get('long_memory') else ""
         working_block = f"\n\n{ws_prompt}" if ws_prompt else ""
-        input = [SystemMessage(content=self.system_prompt + memory_block + working_block)] + state["messages"]
+        view, stm_dict = build_view(state)
+        input = [SystemMessage(content=self.system_prompt + memory_block + working_block)] + view
         # ===================================================================================================
 
-        res = self.llm.invoke(input)
+        with child_span(
+            'node.task_understanding',
+            node='task_understanding',
+            intend_pending=True
+        ) as span:
+            try:
+                started = time.time()
+                res = self.llm.invoke(input)
+                record_llm_call(span, input, res, started)
+                span.set_attribute("intent", res.intent)
+                span.set_attribute("mode", res.mode)
+                span.set_attribute('goal', res.goal)
+            except Exception as e:
+                span_error(span, e)
+                raise
 
         # 更新状态纸条
         if res.goal:
@@ -73,4 +92,5 @@ done：只有用户明确表示“结束了、不用继续、换一件事”时�
         return {
             'task_understanding': res.model_dump(),
             'working_state': ws.model_dump(),
+            "short_memory": stm_dict
         }

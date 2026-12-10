@@ -8,6 +8,7 @@
 desc:
     Plan-Execute 模式：规划、执行、检查三个节点
 """
+import time
 
 from langchain_core.messages import SystemMessage, AIMessage
 from langgraph.constants import END
@@ -16,6 +17,8 @@ from pydantic import BaseModel, Field
 from agents.base import BaseAgent
 from core.state import AgentState
 from infra.llm import build_llm
+from infra.telemetry import child_span, span_error, record_llm_call
+from memory.compaction import build_view
 from memory.working_state import WorkingState
 from tools.registry import tools
 
@@ -38,9 +41,19 @@ class PlannerAgent(BaseAgent):
     def run(self, state:AgentState):
         ws = WorkingState(**(state.get("working_state") or {}))
         memory_block = f"\n\n【长期记忆】\n{state['long_memory']}" if state.get("long_memory") else ""
-        input = [SystemMessage(content=self.system_prompt + memory_block)] + state["messages"]
+        view, stm_dict = build_view(state)
+        input = [SystemMessage(content=self.system_prompt + memory_block)] + view
 
-        res = self.llm.invoke(input)
+        with child_span('node.plan', node="plan") as span:
+            try:
+                started = time.time()
+                res = self.llm.invoke(input)
+                record_llm_call(span, input, res, started)
+                span.set_attribute("steps_count", len(res.steps))
+                span.set_attribute("steps", "→".join(res.steps))
+            except Exception as e:
+                span_error(span, e)
+                raise
         ws.set_next_steps(res.steps)
         ws.set_status('in_progress')
 
@@ -49,6 +62,7 @@ class PlannerAgent(BaseAgent):
         return {
             'working_state': ws.model_dump(),
             'messages': [AIMessage(content="计划：" + " → ".join(res.steps))],
+            "short_memory": stm_dict
         }
 
 class ExecutorAgent(BaseAgent):
@@ -70,13 +84,23 @@ class ExecutorAgent(BaseAgent):
              f"\n\n【当前任务状态】\n{ws.to_prompt()}\n"
             f"【本次只执行这一步】{current_step}"
         )
-        input = [SystemMessage(content=self.system_prompt + memory_block + step_block)] + state["messages"]
+        view, stm_dict = build_view(state)
+        input = [SystemMessage(content=self.system_prompt + memory_block + step_block)] + view
 
-        res = self.llm.invoke(input)
+        with child_span("node.execute", node="execute") as span:
+            try:
+                started = time.time()
+                res = self.llm.invoke(input)
+                record_llm_call(span, input, res, started)
+                span.set_attribute("current_step", current_step)
+                span.set_attribute("has_tool_calls", bool(res.tool_calls))
+            except Exception as e:
+                span_error(span, e)
+                raise
 
         print(f"【执行】{current_step} / 工具调用：{bool(res.tool_calls)}")
 
-        return {"messages": [res]}
+        return {"messages": [res], "short_memory": stm_dict}
 
 class CheckAgent(BaseAgent):
     def __init__(self):
@@ -96,10 +120,19 @@ result 用一句话写这一步得到了什么，不要重复整段对话。"""
             f"\n\n【当前任务状态】\n{ws.to_prompt()}\n"
             f"【本轮要检查的步骤】{current_step}"
         )
+        view, stm_dict = build_view(state)
+        input = [SystemMessage(content=self.system_prompt + memory_block + check_block)] + view
 
-        input = [SystemMessage(content=self.system_prompt + memory_block + check_block)] + state['messages']
-
-        res = self.llm.invoke(input)
+        with child_span("node.check", node='check') as span:
+            try:
+                started = time.time()
+                res = self.llm.invoke(input)
+                record_llm_call(span, input, res, started)
+                span.set_attribute("all_done", res.all_done)
+                span.set_attribute("result_preview", str(res.result))
+            except Exception as e:
+                span_error(span, e)
+                raise
 
         if current_step:
             ws.set_result(current_step, res.result)
@@ -113,6 +146,7 @@ result 用一句话写这一步得到了什么，不要重复整段对话。"""
         return {
             'working_state': ws.model_dump(),
             'messages': [AIMessage(content=f"已完成：{current_step}")],
+            "short_memory": stm_dict
         }
 
 def should_continue_execute(state: AgentState) -> str:

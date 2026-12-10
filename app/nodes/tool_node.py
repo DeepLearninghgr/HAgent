@@ -10,6 +10,7 @@ desc:
 """
 
 import os
+import time
 
 from langchain_core.messages import ToolMessage
 from langgraph.constants import END
@@ -17,6 +18,7 @@ from langgraph.types import interrupt
 
 from app.core.state import AgentState
 from app.tools.registry import TOOLS
+from infra.telemetry import child_span, span_error
 
 
 # ===========================================工具节点===================================================
@@ -30,28 +32,45 @@ class BuildToolNode:
             return {'messages': [ToolMessage(content="用户取消执行工具", tool_call_id=c['id'], name=c['name']) for c in tool_msg.tool_calls]}
         results = []
         for call in tool_msg.tool_calls:  # 要使用哪些工具
-            value = TOOLS[call['name']].invoke(call['args'], config={"configurable": {"thread_id": state["thread_id"]}})
-
-            # 将工具执行结果进行落盘
-            text = str(value)
-            content = text
-            if len(text) > 4000:
-                folder = os.path.join("database", "ToolMessage", state["thread_id"])
-                os.makedirs(folder, exist_ok=True)
-                file_name = f"{call['id']}.txt"  # 采用tool_call_id 进行命名
-                with open(os.path.join(folder, file_name), 'w', encoding='utf-8') as f:
-                    f.write(text)
-
-                content = (
-                    f"【工具结果较长，共{len(text)}个字符，已保存到{file_name}】\n"
-                    f"如需查看细节，调用read_tool_output(file_name='{file_name}')分页读取。\n"
-                    f"开头部分：\n{text[:1500]}"
-                )
-            results.append(ToolMessage(
-                content=content,
+            with child_span(
+                f"tool.{call['name']}",
+                node="tool_node",
+                tool_name=call['name'],
                 tool_call_id=call['id'],
-                name=call['name'],
-            ))
+                args=str(call['args'])
+            ) as span:
+                try:
+                    started = time.time()
+                    value = TOOLS[call['name']].invoke(call['args'], config={"configurable": {"thread_id": state["thread_id"]}})
+                    span.set_attribute("tool_duration_s", round(time.time() - started, 3))
+
+
+                    # 将工具执行结果进行落盘
+                    text = str(value)
+                    if len(text) > 4000:
+                        span.set_attribute("tool.result_truncated", True)
+                        span.set_attribute("tool.save_to_file", f"{call['id']}.txt")
+                except Exception as e:
+                    span_error(span, e)
+                    raise
+                content = text
+                if len(text) > 4000:
+                    folder = os.path.join("database", "ToolMessage", state["thread_id"])
+                    os.makedirs(folder, exist_ok=True)
+                    file_name = f"{call['id']}.txt"  # 采用tool_call_id 进行命名
+                    with open(os.path.join(folder, file_name), 'w', encoding='utf-8') as f:
+                        f.write(text)
+
+                    content = (
+                        f"【工具结果较长，共{len(text)}个字符，已保存到{file_name}】\n"
+                        f"如需查看细节，调用read_tool_output(file_name='{file_name}')分页读取。\n"
+                        f"开头部分：\n{text[:1500]}"
+                    )
+                results.append(ToolMessage(
+                    content=content,
+                    tool_call_id=call['id'],
+                    name=call['name'],
+                ))
         return {'messages': results}
 
 def should_use_tool(state: AgentState) ->str:

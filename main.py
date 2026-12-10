@@ -11,16 +11,18 @@ desc:
 from langchain_core.messages import HumanMessage
 from langgraph.types import Command
 
-from config import USER_ID
+from config import USER_ID, token_limit
 from core.graph import build_graph
 from handlers.session import select_threads_id
 from handlers.tracer import TracerHandler
 from infra.project_registry import ProjectRegistry
 from infra.storage import create_stores
+from infra.telemetry import setup_telemetry, start_turn_span, end_turn_span
 from memory.manager import load_long_memory, should_extract, extract_and_save
 
 
 def main():
+    setup_telemetry()
     # 先建立连接，再传给SqliteSaver
     short_saver, long_saver, short_memory_conn, long_memory_conn = create_stores()  # 本地数据库连接
     registry = ProjectRegistry(long_memory_conn, USER_ID)  # 实例化项目注册器
@@ -65,7 +67,8 @@ def main():
                     "turn_count": turn_count,
                     "project_id": project_id
                 }
-
+                # 用户输入处理后建根
+                turn_span, span_token = start_turn_span(thread_id, turn_count, query)
 
             for chunk, meta in my_agent.stream(
                 payload,
@@ -76,6 +79,8 @@ def main():
                     continue
                 print(chunk.content, end="")
 
+            assert isinstance(turn_span, object)
+            end_turn_span(turn_span, span_token)
             if normal_turn:
                 final_state = my_agent.get_state(config).values
                 # print(f"final_state的类别：{type(final_state)}")  # 应该是一个字典类型

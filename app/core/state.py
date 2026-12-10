@@ -23,4 +23,5 @@ class AgentState(TypedDict):
     working_state: dict | None  # 当前任务状态（Working State.model_dump的dict形式，随着checkpointer进行持久化）
     task_understanding: dict | None  # 本轮理解结果 model_dump:intent/goal/complexity/uncertainty/done
     mode: Literal['react', 'plan_execute'] | None  # 路有结果，共用tool_node，回调时使用
+    short_memory: dict | None  # 短期记忆状态（ShortTermMemory.model_dump 的 dict，随 checkpointer 持久化）
 

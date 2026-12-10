@@ -8,12 +8,16 @@
 desc:
     ReAct执行节点：直接执行任务，工具调用后由 tool_node 回跳
 """
+import time
+
 from langchain.agents import create_agent
 from langchain_core.messages import SystemMessage
 
 from agents.base import BaseAgent
 from core.state import AgentState
 from infra.llm import build_llm
+from infra.telemetry import child_span, span_error, record_llm_call
+from memory.compaction import build_view
 from memory.working_state import WorkingState
 from tools.registry import run_terminal, tools
 
@@ -43,8 +47,19 @@ class ReactAgent(BaseAgent):
         memory_block = f"\n\n【长期记忆】\n{state['long_memory']}" if state.get('long_memory') else ""
         working_block = f"\n\n{ws_prompt}" if ws_prompt else ""
 
-        input = [SystemMessage(content=self.system_prompt + memory_block + working_block)] + state["messages"]
+        view, stm_dict = build_view(state)
+        input = [SystemMessage(content=self.system_prompt + memory_block + working_block)] + view
         # ===================================================================================================
-        res = self.llm.invoke(input)
+        with child_span("node.react", node="react") as span:
+            try:
+                started = time.time()
+                res = self.llm.invoke(input)
+                record_llm_call(span, input, res, started)
+                span.set_attribute("has_tool_calls", bool(res.tool_calls))
+                if res.content:
+                    span.set_attribute("answer_preview", str(res.content))
+            except Exception as e:
+                span_error(span, e)
+                raise
 
-        return {'messages': [res]}
+        return {'messages': [res], 'short_memory': stm_dict}
