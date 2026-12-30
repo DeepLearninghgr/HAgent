@@ -1,33 +1,5 @@
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-.eggs/
-build/
-dist/
-.venv/
-venv/
-
-# 环境与密钥
 .env
-.env.*
-!.env.example
-
-# 测试与缓存
-.pytest_cache/
-.coverage
-htmlcov/
-.ruff_cache/
-.mypy_cache/
-
-# 运行产物
-logs/
-*.log
-data/
-artifacts_storage/
-
-# IDE
+.venv/
 .idea/
-.vscode/
-*.swp
-.DS_Store
+__pycache__/
+*.pyc

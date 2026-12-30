@@ -6,9 +6,9 @@ services:
 
     # 初始化数据库账号、密码和数据库名称
     environment:
-      POSTGRES_USER: hagent
-      POSTGRES_PASSWORD: hagent_dev
-      POSTGRES_DB: hagent
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
 
     ports:  # 讲数据库端口映射到本地
       - "127.0.0.1:5432:5432"

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hagent"
 version = "0.1.0"
-description = "华北院智能体平台统一运行底座"
+description = "hagent智能体运行底座"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -14,12 +14,12 @@ dependencies = [
     "pydantic>=2.6",
     "pydantic-settings>=2.2",
     "sqlalchemy>=2.0",
-    "pymysql>=1.1",
     "alembic>=1.13",
     "redis>=5.0",
     "pika>=1.3",
     "boto3>=1.34",
     "httpx>=0.27",
+    "asyncpg>=0.29",
 ]
 
 [project.optional-dependencies]

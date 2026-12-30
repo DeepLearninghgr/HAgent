@@ -49,8 +49,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-@app.get("/heath")
-async def heath_check():
+@app.get("/health")
+async def health_check():
     return {
         "status": "ok",
         "service": settings.APP_NAME,
