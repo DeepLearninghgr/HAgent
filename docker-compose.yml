@@ -1,0 +1,26 @@
+services:
+  postgres:
+    image: postgres:16   # 使用PostgreSQL 16 镜像
+    container_name: hagent-postgres   # 容器名称
+    restart: unless-stopped   # Docker 容器重启后自动恢复
+
+    # 初始化数据库账号、密码和数据库名称
+    environment:
+      POSTGRES_USER: hagent
+      POSTGRES_PASSWORD: hagent_dev
+      POSTGRES_DB: hagent
+
+    ports:  # 讲数据库端口映射到本地
+      - "127.0.0.1:5432:5432"
+
+    volumes:  # 持久化数据库数据
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:  # 检查数据库是否正常运行
+      test: ["CMD-SHELL", "pg_isready -U hagent -d hagent"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  postgres_data:
