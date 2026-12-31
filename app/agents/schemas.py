@@ -48,6 +48,11 @@ class PlannerStep(BaseModel):
         description="当前步骤依赖的其他 Step 的 step_key",
     )
 
+    execution_type: Literal["agent", "tool"] = Field(
+        default="agent",
+        description="Step 执行类型：agent 或 tool",
+    )
+
 
 class PlannerOutput(BaseModel):
     """Planner 生成的完整执行计划。"""

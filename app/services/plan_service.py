@@ -124,6 +124,9 @@ async def create_plan(
         )
         task = result.scalar_one_or_none()
 
+        if task is None:
+            raise TaskNotFoundError(f"Task 不存在：{task_id}")
+
         # 只有正在规划中的任务状态，才允许构造plan
         if task.status != TaskStatus.PLANNING.value:
             raise TaskStateError(
@@ -167,6 +170,7 @@ async def create_plan(
                 step_key=step_data.step_key,
                 name=step_data.name,
                 description=step_data.description,
+                execution_type=step_data.execution_type,
                 display_order=step_data.display_order,
                 status=StepStatus.PENDING.value,
             )

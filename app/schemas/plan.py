@@ -8,6 +8,8 @@
 desc:
     plan 创建接口的数据结构的定义
 """
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -34,6 +36,11 @@ class PlanStepCreate(BaseModel):
     display_order: int = Field(
         ge=0,
         description="展示顺序，不代表执行依赖",
+    )
+
+    execution_type: Literal["agent", "tool"] = Field(
+        default="agent",
+        description="Step 执行类型",
     )
 
 class PlanStepDependencyCreate(BaseModel):

@@ -36,6 +36,9 @@ class StepStatus(str, Enum):
     FAILED = "failed"
     SKIPPED = "skipped"
 
+class StepExecutionType(str, Enum):
+    AGENT = "agent"
+    TOOL = "tool"
 
 class Plan(Base):
     __tablename__ = "plan"
@@ -84,6 +87,12 @@ class PlanStep(Base):
     step_key: Mapped[str] = mapped_column(String(50), nullable=False)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
+    execution_type: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default=StepExecutionType.AGENT.value,
+        server_default=StepExecutionType.AGENT.value,
+    )
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, default=StepStatus.PENDING.value
     )
