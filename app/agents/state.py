@@ -20,3 +20,14 @@ class StepAgentState(TypedDict, total=False):
     messages: list
     response: Any
     output_data: dict[str, Any]
+
+class PlannerState(TypedDict, total=False):
+    """Planner Agent 的运行状态。"""
+
+    task_input: str
+    messages: list
+    response: Any
+    planner_output: dict[str, Any]
+    raw_response: str
+    model: str
+    usage: dict[str, Any]
