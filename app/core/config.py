@@ -34,7 +34,15 @@ class Settings(BaseSettings):
         case_sensitive=True,
         extra="ignore"
     )
+    # 大模型配置
+    LLM_API_KEY: str | None = None
+    LLM_BASE_URL: str | None = None
+    LLM_MODEL: str = "deepseek-chat"
+    LLM_TEMPERATURE: float = 0.7
+    LLM_MAX_TOKENS: int = 4096
+    LLM_TIMEOUT: int = 60
 
+    # PostgreSQL 配置
     DB_HOST: str = "127.0.0.1"
     DB_PORT: int = 5432
     DB_USER: str = 'hagent'
