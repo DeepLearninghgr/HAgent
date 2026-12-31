@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime
 from enum import Enum
 
-from sqlalchemy import Uuid, Text, String, DateTime, func
+from sqlalchemy import Uuid, Text, String, DateTime, func, ForeignKeyConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -27,6 +27,21 @@ class TaskStatus(str, Enum):
 
 class Task(Base):
     __tablename__ = "task"
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["id", "current_plan_id"],
+            ["plan.task_id", "plan.id"],
+            name="fk_task_current_plan",
+            use_alter=True,
+        ),
+    )
+
+    # 当前生效计划
+    current_plan_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid,
+        nullable=True,
+    )
 
     # 任务唯一标识
     id: Mapped[uuid.UUID] = mapped_column(
