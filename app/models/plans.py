@@ -17,7 +17,7 @@ from sqlalchemy import (
     DateTime, ForeignKey, Integer, String, Text,
     UniqueConstraint, func, Index, text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -113,4 +113,82 @@ class PlanStepDependency(Base):
     )
     depends_on_step_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("plan_step.id"), nullable=False
+    )
+
+
+class StepAttempt(Base):
+    """记录 PlanStep 的每一次执行尝试。"""
+
+    __tablename__ = "step_attempt"
+
+    __table_args__ = (
+        # 同一个 Step 的 attempt_number 不允许重复
+        UniqueConstraint(
+            "step_id",
+            "attempt_number",
+            name="uq_step_attempt_number",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+
+    # 所属 PlanStep
+    step_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("plan_step.id"),
+        nullable=False,
+        index=True,
+    )
+
+    # 当前是第几次执行
+    attempt_number: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+    )
+
+    # pending / running / completed / failed
+    status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default=StepStatus.PENDING.value,
+    )
+
+    # 本次执行输入
+    input_data: Mapped[dict | None] = mapped_column(
+        JSONB,
+        nullable=True,
+    )
+
+    # 本次执行输出
+    output_data: Mapped[dict | None] = mapped_column(
+        JSONB,
+        nullable=True,
+    )
+
+    # 本次执行失败原因
+    error_message: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    # 执行开始时间
+    started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    # 执行结束时间
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    # 记录创建时间
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
     )

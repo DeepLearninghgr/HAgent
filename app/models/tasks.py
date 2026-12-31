@@ -20,6 +20,8 @@ from app.core.database import Base
 
 class TaskStatus(str, Enum):
     PENDING = "pending"
+    PLANNING = "planning"
+    READY = "ready"
     RUNNING = "running"
     COMPLETED = "completed"
     FAILED = "failed"

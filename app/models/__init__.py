@@ -1,3 +1,3 @@
 from app.models.tasks import Task, TaskStatus
 
-from app.models.plans import Plan, PlanStatus, PlanStep, StepStatus, PlanStepDependency
+from app.models.plans import Plan, PlanStatus, PlanStep, StepStatus, PlanStepDependency, StepAttempt
